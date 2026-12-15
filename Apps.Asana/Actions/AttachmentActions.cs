@@ -83,7 +83,10 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
         var request = new AsanaRequest(ApiEndpoints.Attachments, Method.Post, Creds);
 
         var file = await fileManagementClient.DownloadAsync(input.File);
-        request.AddFile("file", () => file, input.FileName ?? input.File.Name!);
+        // RestSharp encodes non-ASCII file names as RFC 2047 (=?utf-8?B?...?=), which Asana does not decode,
+        // so names containing e.g. "™" ended up as base64 garbage without an extension.
+        request.AddFile("file", () => file, input.FileName ?? input.File.Name!,
+            options: new FileParameterOptions { DisableFilenameEncoding = true });
         request.AddParameter("parent", input.ParentId);
 
         return await Client.ExecuteWithErrorHandling<AttachmentDto>(request);
